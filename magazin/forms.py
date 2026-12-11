@@ -128,6 +128,8 @@ class CustomUserCreationForm(UserCreationForm):
 
     def clean_phone_number(self):
         phone_number = self.cleaned_data.get('phone_number')
+        if not phone_number:
+            return phone_number
         if not phone_number.isdigit():
             raise forms.ValidationError('Numărul de telefon trebuie să conțină doar cifre.')
         return phone_number
@@ -140,6 +142,8 @@ class CustomUserCreationForm(UserCreationForm):
 
     def clean_address(self):
         address = self.cleaned_data.get('address')
+        if not address:
+            return address
         if len(address) < 10:
             raise forms.ValidationError('Adresa trebuie să conțină cel puțin 10 caractere.')
         return address

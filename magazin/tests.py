@@ -44,3 +44,36 @@ class OfertaPermissionTests(TestCase):
         # Then
         self.assertRedirects(response, reverse('oferta'))
         self.assertTrue(CustomUser.objects.get(pk=self.user.pk).has_perm('magazin.vizualizeaza_oferta'))
+
+
+class RegisterFormTests(TestCase):
+    def date_valide(self, **extra):
+        data = {
+            'username': 'maria',
+            'email': 'maria@example.com',
+            'password1': 'Parola-Sigura-2024',
+            'password2': 'Parola-Sigura-2024',
+        }
+        data.update(extra)
+        return data
+
+    def test_inregistrare_fara_telefon_si_adresa(self):
+        # When
+        response = self.client.post(reverse('register'), self.date_valide())
+        # Then
+        self.assertRedirects(response, reverse('login'))
+        self.assertTrue(CustomUser.objects.filter(username='maria').exists())
+
+    def test_telefon_invalid_da_eroare_in_formular(self):
+        # When
+        response = self.client.post(reverse('register'), self.date_valide(phone_number='07ab'))
+        # Then
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('phone_number', response.context['form'].errors)
+
+    def test_adresa_prea_scurta_da_eroare_in_formular(self):
+        # When
+        response = self.client.post(reverse('register'), self.date_valide(address='Str. 1'))
+        # Then
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('address', response.context['form'].errors)
