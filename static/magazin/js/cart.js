@@ -114,7 +114,7 @@ class CartManager {
 
         if (!cartItemsDiv) return; // Ne aflăm pe altă pagină
 
-        cartItemsDiv.innerHTML = '';
+        cartItemsDiv.replaceChildren();
         let totalItems = 0;
         let totalPrice = 0;
 
@@ -124,30 +124,54 @@ class CartManager {
 
             const itemDiv = document.createElement('div');
             itemDiv.className = 'col-md-4 mb-4';
-            itemDiv.innerHTML = `
-                <div class="card">
-                    <div class="card-body">
-                        <h5 class="card-title">${item.name}</h5>
-                        <p class="card-text">
-                            Preț: ${item.price} RON<br>
-                            Cantitate: 
-                            <div class="input-group input-group-sm" style="max-width: 150px;">
-                                <button class="btn btn-outline-secondary" type="button" 
-                                        onclick="cartManager.updateQuantity('${item.id}', '${item.type}', ${item.quantity - 1})">-</button>
-                                <input type="number" class="form-control text-center" 
-                                       value="${item.quantity}" min="1" max="${item.max_stock}"
-                                       onchange="cartManager.updateQuantity('${item.id}', '${item.type}', this.value)">
-                                <button class="btn btn-outline-secondary" type="button"
-                                        onclick="cartManager.updateQuantity('${item.id}', '${item.type}', ${item.quantity + 1})">+</button>
-                            </div>
-                        </p>
-                        <button class="btn btn-danger" 
-                                onclick="cartManager.removeItem('${item.id}', '${item.type}')">
-                            Șterge
-                        </button>
-                    </div>
-                </div>
-            `;
+
+            const card = document.createElement('div');
+            card.className = 'card';
+            const body = document.createElement('div');
+            body.className = 'card-body';
+
+            const title = document.createElement('h5');
+            title.className = 'card-title';
+            title.textContent = item.name;
+
+            const text = document.createElement('p');
+            text.className = 'card-text';
+            text.append(`Preț: ${item.price} RON`, document.createElement('br'), 'Cantitate: ');
+
+            const group = document.createElement('div');
+            group.className = 'input-group input-group-sm';
+            group.style.maxWidth = '150px';
+
+            const minus = document.createElement('button');
+            minus.className = 'btn btn-outline-secondary';
+            minus.type = 'button';
+            minus.textContent = '-';
+            minus.addEventListener('click', () => this.updateQuantity(item.id, item.type, item.quantity - 1));
+
+            const input = document.createElement('input');
+            input.type = 'number';
+            input.className = 'form-control text-center';
+            input.value = item.quantity;
+            input.min = 1;
+            input.max = item.max_stock;
+            input.addEventListener('change', () => this.updateQuantity(item.id, item.type, parseInt(input.value) || 1));
+
+            const plus = document.createElement('button');
+            plus.className = 'btn btn-outline-secondary';
+            plus.type = 'button';
+            plus.textContent = '+';
+            plus.addEventListener('click', () => this.updateQuantity(item.id, item.type, item.quantity + 1));
+
+            group.append(minus, input, plus);
+
+            const remove = document.createElement('button');
+            remove.className = 'btn btn-danger';
+            remove.textContent = 'Șterge';
+            remove.addEventListener('click', () => this.removeItem(item.id, item.type));
+
+            body.append(title, text, group, remove);
+            card.appendChild(body);
+            itemDiv.appendChild(card);
             cartItemsDiv.appendChild(itemDiv);
         });
 
@@ -196,10 +220,12 @@ class CartManager {
         const alertDiv = document.createElement('div');
         alertDiv.className = `alert alert-${type} alert-dismissible fade show position-fixed`;
         alertDiv.style.cssText = 'top: 20px; right: 20px; z-index: 1050;';
-        alertDiv.innerHTML = `
-            ${message}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        `;
+        const closeButton = document.createElement('button');
+        closeButton.type = 'button';
+        closeButton.className = 'btn-close';
+        closeButton.setAttribute('data-bs-dismiss', 'alert');
+        closeButton.setAttribute('aria-label', 'Close');
+        alertDiv.append(message, closeButton);
         document.body.appendChild(alertDiv);
         setTimeout(() => alertDiv.remove(), 3000);
     }

@@ -7,8 +7,11 @@ from django.utils import timezone
 from datetime import date
 import json
 import os
+import random
 import re
-from .forms import ContactForm
+import uuid
+from django.conf import settings
+from .forms import ContactForm, AlbumFilterForm, InstrumentFilterForm
 from django.shortcuts import render, redirect
 from .forms import AlbumForm
 from django.contrib.auth import login, logout, authenticate
@@ -22,16 +25,40 @@ from django.template.loader import render_to_string
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
 from django.http import JsonResponse
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_POST
 from django.db.models import F
 import json
 
+def _int_pozitiv(value):
+    if isinstance(value, bool):
+        return None
+    try:
+        value = int(value)
+    except (TypeError, ValueError):
+        return None
+    return value if value >= 1 else None
+
+def _date_cos(request):
+    """Returnează (product_id, product_type, quantity) sau un răspuns 400."""
+    try:
+        data = json.loads(request.body)
+    except (ValueError, UnicodeDecodeError):
+        data = None
+    if not isinstance(data, dict):
+        return None, JsonResponse({'success': False, 'message': 'Cerere invalidă'}, status=400)
+
+    product_id = _int_pozitiv(data.get('product_id'))
+    quantity = _int_pozitiv(data.get('quantity', 1))
+    if product_id is None or quantity is None:
+        return None, JsonResponse({'success': False, 'message': 'Produs sau cantitate invalidă'}, status=400)
+    return (product_id, data.get('product_type'), quantity), None
+
 @require_http_methods(["POST"])
 def add_to_cart(request):
-    data = json.loads(request.body)
-    product_id = data.get('product_id')
-    product_type = data.get('product_type')
-    quantity = data.get('quantity', 1)
+    date_cos, eroare = _date_cos(request)
+    if eroare:
+        return eroare
+    product_id, product_type, quantity = date_cos
 
     try:
         if product_type == 'album':
@@ -42,7 +69,7 @@ def add_to_cart(request):
             return JsonResponse({
                 'success': False,
                 'message': 'Tip de produs invalid'
-            })
+            }, status=400)
 
         stoc = Stoc.objects.get(
             produs_id=product_id,
@@ -73,15 +100,14 @@ def cart_view(request):
 
 @require_http_methods(["POST"])
 def remove_from_cart(request):
-    data = json.loads(request.body)
     return JsonResponse({'success': True})
 
 @require_http_methods(["POST"])
 def update_cart_quantity(request):
-    data = json.loads(request.body)
-    product_id = data.get('product_id')
-    product_type = data.get('product_type')
-    quantity = data.get('quantity', 1)
+    date_cos, eroare = _date_cos(request)
+    if eroare:
+        return eroare
+    product_id, product_type, quantity = date_cos
 
     stoc = Stoc.objects.filter(
         produs_id=product_id, 
@@ -111,33 +137,24 @@ def oferta(request):
         )
     return render(request, 'magazin/oferta.html')
 
-def add_oferta_permission(request):
-    if request.user.is_authenticated:
-        content_type = ContentType.objects.get_for_model(CustomUser)
-        permission = Permission.objects.get(
-            codename='vizualizeaza_oferta',
-            content_type=content_type,
-        )
-        request.user.user_permissions.add(permission)
-        request.user.save()
-    return redirect('oferta')
-
 @login_required
-def change_password(request):
-    if request.method == 'POST':
-        form = PasswordChangeForm(request.user, request.POST)
-        if form.is_valid():
-            user = form.save()
-            update_session_auth_hash(request, user)
-            messages.success(request, 'Parola a fost schimbată cu succes!')
-            return redirect('profile')
-        else:
-            messages.error(request, 'Vă rugăm să corectați erorile de mai jos.')
-    else:
-        form = PasswordChangeForm(request.user)
-    return render(request, 'magazin/password_change.html', {
-        'form': form
-    })
+@require_POST
+def add_oferta_permission(request):
+    if not request.session.pop('oferta_disponibila', False):
+        context = {
+            'titlu': 'Eroare afisare oferta',
+            'mesaj_personalizat': 'Oferta nu este disponibilă'
+        }
+        return HttpResponseForbidden(
+            render_to_string('magazin/403.html', context, request)
+        )
+    content_type = ContentType.objects.get_for_model(CustomUser)
+    permission = Permission.objects.get(
+        codename='vizualizeaza_oferta',
+        content_type=content_type,
+    )
+    request.user.user_permissions.add(permission)
+    return redirect('oferta')
 
 @login_required
 def profile(request):
@@ -183,12 +200,10 @@ def custom_login(request):
         form = CustomAuthenticationForm()
     return render(request, 'magazin/login.html', {'form': form})
 
+@require_POST
 def custom_logout(request):
     logout(request)
     return redirect('login')
-
-def profile(request):
-    return render(request, 'magazin/profile.html')
 
 class ContactView(FormView):
     template_name = 'magazin/contact.html'
@@ -204,7 +219,7 @@ class ContactView(FormView):
             today = date.today()
             birth_date = data['data_nasterii']
             age_years = today.year - birth_date.year - ((today.month, today.day) < (birth_date.month, birth_date.day))
-            age_months = (today.month - birth_date.month) % 12
+            age_months = (today.month - birth_date.month - (today.day < birth_date.day)) % 12
             data['varsta'] = f"{age_years} ani și {age_months} luni"
             data.pop('data_nasterii')
 
@@ -215,8 +230,8 @@ class ContactView(FormView):
 
         # Salvăm datele într-un fișier JSON
         timestamp = int(timezone.now().timestamp())
-        file_name = f"mesaj_{timestamp}.json"
-        file_path = os.path.join('magazin', 'mesaje', file_name)
+        file_name = f"mesaj_{timestamp}_{uuid.uuid4().hex}.json"
+        file_path = os.path.join(settings.BASE_DIR, 'magazin', 'mesaje', file_name)
         os.makedirs(os.path.dirname(file_path), exist_ok=True)
         with open(file_path, 'w', encoding='utf-8') as f:
             json.dump(data, f, ensure_ascii=False, indent=4)
@@ -231,19 +246,22 @@ class InstrumentListView(ListView):
 
     def get_queryset(self):
         queryset = super().get_queryset()
-        nume = self.request.GET.get('nume')
-        marca = self.request.GET.get('marca')
-        pret_min = self.request.GET.get('pret_min')
-        pret_max = self.request.GET.get('pret_max')
-        stare = self.request.GET.get('stare')
+        # Filtrele invalide sunt ignorate (cleaned_data conține doar câmpurile valide)
+        form = InstrumentFilterForm(self.request.GET)
+        form.is_valid()
+        nume = form.cleaned_data.get('nume')
+        marca = form.cleaned_data.get('marca')
+        pret_min = form.cleaned_data.get('pret_min')
+        pret_max = form.cleaned_data.get('pret_max')
+        stare = form.cleaned_data.get('stare')
 
         if nume:
             queryset = queryset.filter(nume__icontains=nume)
         if marca:
             queryset = queryset.filter(marca__icontains=marca)
-        if pret_min:
+        if pret_min is not None:
             queryset = queryset.filter(pret__gte=pret_min)
-        if pret_max:
+        if pret_max is not None:
             queryset = queryset.filter(pret__lte=pret_max)
         if stare:
             queryset = queryset.filter(stare=stare)
@@ -275,13 +293,16 @@ class AlbumListView(ListView):
     
     def get_queryset(self):
         queryset = super().get_queryset()
-        titlu = self.request.GET.get('titlu')
-        artist = self.request.GET.get('artist')
-        gen = self.request.GET.get('gen')
-        pret_min = self.request.GET.get('pret_min')
-        pret_max = self.request.GET.get('pret_max')
-        data_min = self.request.GET.get('data_min')
-        data_max = self.request.GET.get('data_max')
+        # Filtrele invalide sunt ignorate (cleaned_data conține doar câmpurile valide)
+        form = AlbumFilterForm(self.request.GET)
+        form.is_valid()
+        titlu = form.cleaned_data.get('titlu')
+        artist = form.cleaned_data.get('artist')
+        gen = form.cleaned_data.get('gen')
+        pret_min = form.cleaned_data.get('pret_min')
+        pret_max = form.cleaned_data.get('pret_max')
+        data_min = form.cleaned_data.get('data_min')
+        data_max = form.cleaned_data.get('data_max')
 
         if titlu:
             queryset = queryset.filter(titlu__icontains=titlu)
@@ -289,9 +310,9 @@ class AlbumListView(ListView):
             queryset = queryset.filter(artist_id=artist)
         if gen:
             queryset = queryset.filter(gen__id=gen)
-        if pret_min:
+        if pret_min is not None:
             queryset = queryset.filter(pret__gte=pret_min)
-        if pret_max:
+        if pret_max is not None:
             queryset = queryset.filter(pret__lte=pret_max)
         if data_min:
             queryset = queryset.filter(data_lansare__gte=data_min)
@@ -315,6 +336,10 @@ class AlbumListView(ListView):
         context['genuri'] = Gen.objects.all()
         context['artisti'] = Artist.objects.all()
         context['current_filters'] = self.request.GET
+        # Oferta e decisa pe server, ca add_oferta_permission sa o poata verifica
+        if self.request.user.is_authenticated and random.random() < 0.3:
+            self.request.session['oferta_disponibila'] = True
+        context['arata_oferta'] = self.request.session.get('oferta_disponibila', False)
         return context
 
 def add_album(request):

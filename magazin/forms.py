@@ -49,6 +49,10 @@ class ContactForm(forms.Form):
             if age < 18:
                 raise ValidationError("Expeditorul trebuie să fie major.")
 
+        # Câmpurile au eșuat deja la validarea proprie; erorile lor sunt afișate în formular
+        if not mesaj or not nume:
+            return cleaned_data
+
         # Validare număr de cuvinte în mesaj
         words = re.findall(r'\b\w+\b', mesaj)
         if not (5 <= len(words) <= 100):
@@ -72,6 +76,22 @@ class ContactForm(forms.Form):
         validate_text(subiect, "Subiect")
 
         return cleaned_data
+
+class AlbumFilterForm(forms.Form):
+    titlu = forms.CharField(required=False)
+    artist = forms.IntegerField(required=False)
+    gen = forms.IntegerField(required=False)
+    pret_min = forms.DecimalField(required=False)
+    pret_max = forms.DecimalField(required=False)
+    data_min = forms.DateField(required=False)
+    data_max = forms.DateField(required=False)
+
+class InstrumentFilterForm(forms.Form):
+    nume = forms.CharField(required=False)
+    marca = forms.CharField(required=False)
+    pret_min = forms.DecimalField(required=False)
+    pret_max = forms.DecimalField(required=False)
+    stare = forms.CharField(required=False)
 
 class AlbumForm(forms.ModelForm):
 
@@ -128,6 +148,8 @@ class CustomUserCreationForm(UserCreationForm):
 
     def clean_phone_number(self):
         phone_number = self.cleaned_data.get('phone_number')
+        if not phone_number:
+            return phone_number
         if not phone_number.isdigit():
             raise forms.ValidationError('Numărul de telefon trebuie să conțină doar cifre.')
         return phone_number
@@ -140,6 +162,8 @@ class CustomUserCreationForm(UserCreationForm):
 
     def clean_address(self):
         address = self.cleaned_data.get('address')
+        if not address:
+            return address
         if len(address) < 10:
             raise forms.ValidationError('Adresa trebuie să conțină cel puțin 10 caractere.')
         return address

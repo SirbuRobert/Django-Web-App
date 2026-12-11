@@ -2,6 +2,7 @@ from django.contrib.auth.models import AbstractUser, Permission
 from django.contrib.contenttypes.models import ContentType
 from django.db import models
 from django.contrib.auth.signals import user_logged_out
+from django.db.models.signals import post_delete
 from django.dispatch import receiver
 
 @receiver(user_logged_out)
@@ -131,3 +132,10 @@ class Stoc(models.Model):
         elif self.tip_produs == 'accesoriu':
             return Accesoriu.objects.get(id=self.produs_id)
         return None
+
+# Stoc folosește un id generic (produs_id + tip_produs), fără FK, deci curățăm manual la ștergere
+@receiver(post_delete, sender=Album, dispatch_uid='sterge_stoc_album')
+@receiver(post_delete, sender=Instrument, dispatch_uid='sterge_stoc_instrument')
+@receiver(post_delete, sender=Accesoriu, dispatch_uid='sterge_stoc_accesoriu')
+def sterge_stoc_produs(sender, instance, **kwargs):
+    Stoc.objects.filter(produs_id=instance.pk, tip_produs=sender.__name__.lower()).delete()
