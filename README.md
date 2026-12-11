@@ -54,19 +54,25 @@ Urmează paşii de mai jos pentru a rula aplicaţia local:
    pip install django
    # pip install -r requirements.txt
    ```
-4. Aplică migraţiile:
+4. Configurează variabilele de mediu (`SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`, `DB_*`) pornind de la `.env.example`:
+   ```bash
+   cp .env.example .env   # completează valorile
+   set -a; source .env; set +a
+   ```
+   Fără `DEBUG=True`, aplicaţia nu porneşte dacă `SECRET_KEY` lipseşte.
+5. Aplică migraţiile:
    ```bash
    python manage.py migrate
    ```
-5. Creează un super‑user:
+6. Creează un super‑user:
    ```bash
    python manage.py createsuperuser
    ```
-6. Rulează serverul de dezvoltare:
+7. Rulează serverul de dezvoltare:
    ```bash
    python manage.py runserver
    ```
-7. Deschide în browser:
+8. Deschide în browser:
    - Magazin: http://127.0.0.1:8000/magazin/albume  
    - Admin:  http://127.0.0.1:8000/admin  
 
