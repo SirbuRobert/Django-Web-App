@@ -7,6 +7,7 @@ from django.utils import timezone
 from datetime import date
 import json
 import os
+import random
 import re
 from .forms import ContactForm
 from django.shortcuts import render, redirect
@@ -22,7 +23,7 @@ from django.template.loader import render_to_string
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
 from django.http import JsonResponse
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_POST
 from django.db.models import F
 import json
 
@@ -111,15 +112,23 @@ def oferta(request):
         )
     return render(request, 'magazin/oferta.html')
 
+@login_required
+@require_POST
 def add_oferta_permission(request):
-    if request.user.is_authenticated:
-        content_type = ContentType.objects.get_for_model(CustomUser)
-        permission = Permission.objects.get(
-            codename='vizualizeaza_oferta',
-            content_type=content_type,
+    if not request.session.pop('oferta_disponibila', False):
+        context = {
+            'titlu': 'Eroare afisare oferta',
+            'mesaj_personalizat': 'Oferta nu este disponibilă'
+        }
+        return HttpResponseForbidden(
+            render_to_string('magazin/403.html', context, request)
         )
-        request.user.user_permissions.add(permission)
-        request.user.save()
+    content_type = ContentType.objects.get_for_model(CustomUser)
+    permission = Permission.objects.get(
+        codename='vizualizeaza_oferta',
+        content_type=content_type,
+    )
+    request.user.user_permissions.add(permission)
     return redirect('oferta')
 
 @login_required
@@ -315,6 +324,10 @@ class AlbumListView(ListView):
         context['genuri'] = Gen.objects.all()
         context['artisti'] = Artist.objects.all()
         context['current_filters'] = self.request.GET
+        # Oferta e decisa pe server, ca add_oferta_permission sa o poata verifica
+        if self.request.user.is_authenticated and random.random() < 0.3:
+            self.request.session['oferta_disponibila'] = True
+        context['arata_oferta'] = self.request.session.get('oferta_disponibila', False)
         return context
 
 def add_album(request):
