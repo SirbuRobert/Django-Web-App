@@ -49,6 +49,10 @@ class ContactForm(forms.Form):
             if age < 18:
                 raise ValidationError("Expeditorul trebuie să fie major.")
 
+        # Câmpurile au eșuat deja la validarea proprie; erorile lor sunt afișate în formular
+        if not mesaj or not nume:
+            return cleaned_data
+
         # Validare număr de cuvinte în mesaj
         words = re.findall(r'\b\w+\b', mesaj)
         if not (5 <= len(words) <= 100):

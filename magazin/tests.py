@@ -77,3 +77,32 @@ class RegisterFormTests(TestCase):
         # Then
         self.assertEqual(response.status_code, 200)
         self.assertIn('address', response.context['form'].errors)
+
+
+class ContactFormTests(TestCase):
+    def date_valide(self, **extra):
+        data = {
+            'nume': 'Ion',
+            'email': 'ion@example.com',
+            'confirmare_email': 'ion@example.com',
+            'tip_mesaj': 'intrebare',
+            'subiect': 'Intrebare',
+            'minim_zile_asteptare': 2,
+            'mesaj': 'Aveti albumul acesta in stoc Ion',
+        }
+        data.update(extra)
+        return data
+
+    def test_mesaj_gol_da_eroare_in_formular(self):
+        # When
+        response = self.client.post(reverse('contact'), self.date_valide(mesaj=''))
+        # Then
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('mesaj', response.context['form'].errors)
+
+    def test_nume_prea_lung_da_eroare_in_formular(self):
+        # When
+        response = self.client.post(reverse('contact'), self.date_valide(nume='Constantinescu'))
+        # Then
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('nume', response.context['form'].errors)
