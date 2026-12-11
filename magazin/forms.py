@@ -77,6 +77,22 @@ class ContactForm(forms.Form):
 
         return cleaned_data
 
+class AlbumFilterForm(forms.Form):
+    titlu = forms.CharField(required=False)
+    artist = forms.IntegerField(required=False)
+    gen = forms.IntegerField(required=False)
+    pret_min = forms.DecimalField(required=False)
+    pret_max = forms.DecimalField(required=False)
+    data_min = forms.DateField(required=False)
+    data_max = forms.DateField(required=False)
+
+class InstrumentFilterForm(forms.Form):
+    nume = forms.CharField(required=False)
+    marca = forms.CharField(required=False)
+    pret_min = forms.DecimalField(required=False)
+    pret_max = forms.DecimalField(required=False)
+    stare = forms.CharField(required=False)
+
 class AlbumForm(forms.ModelForm):
 
     class Meta:

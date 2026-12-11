@@ -42,9 +42,12 @@
                            </a>
                        </li>
                        <li class="nav-item">
-                           <a class="nav-link" href="{% url 'logout' %}">
-                               <i class="bi bi-box-arrow-right"></i> Deconectare
-                           </a>
+                           <form method="post" action="{% url 'logout' %}" class="d-inline">
+                               {% csrf_token %}
+                               <button type="submit" class="nav-link btn btn-link">
+                                   <i class="bi bi-box-arrow-right"></i> Deconectare
+                               </button>
+                           </form>
                        </li>
                    {% else %}
                        <li class="nav-item">
